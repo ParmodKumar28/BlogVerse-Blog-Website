@@ -1,4 +1,4 @@
-# BlogVerse — Modern MERN Stack Blogging Platform
+# BlogVerse — a MERN blogging platform
 
 BlogVerse is a complete, feature-rich, full-stack blogging platform built using the MERN stack (MongoDB, Express, React, Node.js). It provides a sleek, responsive interface for users to register, manage their profiles, and write, update, read, or delete blog posts.
 
@@ -24,7 +24,7 @@ BlogVerse is a complete, feature-rich, full-stack blogging platform built using 
 *   **Routing**: React Router DOM (v6) with Protected Route guard wrappers
 *   **Styling**: Tailwind CSS & PostCSS
 *   **HTTP Client**: Axios (configured with credentials for secure cookie management)
-*   **Feedback**: React Toastify (for notifications) & React Loader Spinner
+*   **Feedback**: React Toastify (notifications)
 
 ### Backend
 *   **Core**: Node.js & Express
@@ -58,28 +58,23 @@ BlogVerse follows defense-in-depth practices for a multi-user blogging platform:
 
 ```text
 Blog-Website/
-├── Backend/                    # Express server and database logic
+├── Backend/
 │   ├── src/
-│   │   ├── Database/           # MongoDB configuration using Mongoose
-│   │   ├── features/
-│   │   │   ├── users/          # User routes, schemas, controllers, and repositories
-│   │   │   └── blogs/          # Blog CRUD routes, schemas, controllers, and repositories
-│   │   ├── middlewares/        # Authentication guards and global error handlers
-│   │   ├── utils/              # Helper utilities
-│   │   └── app.js              # Express app config (CORS, Parsers, routes)
-│   ├── server.js               # Database connection and server entrypoint
-│   └── package.json            # Backend scripts and dependencies
-│
-└── frontend/                   # React Single Page Application (SPA)
-    ├── public/                 # Static assets
-    ├── src/
-    │   ├── api/                # Axios instance configuration
-    │   ├── components/         # Shared and feature-specific React components
-    │   ├── Redux/              # Redux slices and store configuration
-    │   ├── utils/              # Client-side utility functions
-    │   ├── App.js              # React Router structure
-    │   └── index.js            # Frontend entrypoint
-    └── package.json            # React scripts and dependencies
+│   │   ├── config/        # Environment, database, upload paths
+│   │   ├── features/      # users/ and blogs/: routes, controller, model
+│   │   ├── middlewares/   # Auth, uploads, rate limits, errors
+│   │   ├── utils/         # Tokens, sanitizing, error helpers
+│   │   └── app.js
+│   └── server.js
+└── frontend/
+    └── src/
+        ├── api/           # Axios client (retry + session refresh)
+        ├── components/    # layout/, ui/, blog/, editor/
+        ├── lib/           # Pure helpers and cover presets
+        ├── pages/         # One file per route
+        ├── store/         # Redux slices
+        ├── config.js      # Brand name and API URL
+        └── App.js         # Routes
 ```
 
 ---
@@ -91,16 +86,16 @@ Blog-Website/
 | :--- | :--- | :--- | :---: |
 | `POST` | `/register` | Register a new user | ❌ |
 | `POST` | `/login` | Authenticate user & set HTTP-only auth cookies | ❌ |
-| `POST` | `/refresh` | Exchange the refresh cookie for a new access cookie | ❌ |
+| `POST` | `/refresh` | Rotate auth cookies and return the current user (`null` when signed out) | ❌ |
 | `POST` | `/logout` | Revoke all tokens & clear auth cookies | ❌ |
-| `GET` | `/me` | Restore the current user from the access cookie | ✅ |
+| `GET` | `/me` | Return the current user from the access cookie | ✅ |
 | `PUT` | `/profile` | Update profile details (username, profile image) | ✅ |
 
 ### Blog Routes (`/api/blog`)
 | Method | Endpoint | Description | Auth Required |
 | :--- | :--- | :--- | :---: |
 | `POST` | `/` | Create a new blog post | ✅ |
-| `GET` | `/` | Fetch all blog posts | ❌ |
+| `GET` | `/` | List all posts (excerpts, without full content) | ❌ |
 | `GET` | `/:id` | Fetch details of a single blog post | ❌ |
 | `PUT` | `/:id` | Update an existing blog post (owner only) | ✅ |
 | `DELETE` | `/:id` | Delete a blog post (owner only) | ✅ |
@@ -110,7 +105,7 @@ Blog-Website/
 ## Setup & Installation
 
 ### Prerequisites
-*   Node.js (v16.x or higher)
+*   Node.js (v20.19 or higher)
 *   npm (v7.x or higher)
 *   MongoDB Instance (Atlas or Local)
 
@@ -131,7 +126,7 @@ ACCESS_TOKEN_SECRET=at_least_32_random_chars_for_access_tokens
 REFRESH_TOKEN_SECRET=at_least_32_random_chars_for_refresh_tokens
 ACCESS_TOKEN_TTL_MIN=15
 REFRESH_TOKEN_TTL_DAYS=7
-FRONTEND_URL=https://your-blogverse-app.netlify.app
+FRONTEND_URL=https://your-app.netlify.app
 # Set to "production" when deploying so cookies use SameSite=None; Secure
 # (required for cross-domain frontend ↔ API over HTTPS)
 NODE_ENV=development
@@ -171,3 +166,11 @@ npm run dev
 
 *   **Backend Server** runs at: [http://localhost:8000](http://localhost:8000)
 *   **Frontend Server** runs at: [http://localhost:3000](http://localhost:3000)
+
+---
+
+## Deployment notes
+
+*   Set `REACT_APP_API_BASE_URL` to your API address when building the frontend, and `NODE_ENV=production` plus `FRONTEND_URL` on the API.
+*   The frontend is a single-page app, so the host must serve `index.html` for every path. `public/_redirects` does this on Netlify.
+*   Profile photos are stored on the API server's disk in `Backend/uploads`. Hosts with temporary disks lose them on redeploy; use object storage if they must persist.
