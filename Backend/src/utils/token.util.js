@@ -1,61 +1,47 @@
 import jwt from "jsonwebtoken";
-
-const isProd = process.env.NODE_ENV === "production";
-
-const ACCESS_TTL_MS =
-  Number(process.env.ACCESS_TOKEN_TTL_MIN || 15) * 60 * 1000;
-const REFRESH_TTL_MS =
-  Number(process.env.REFRESH_TOKEN_TTL_DAYS || 7) * 24 * 60 * 60 * 1000;
+import env from "../config/env.js";
 
 export const ACCESS_COOKIE = "accessToken";
 export const REFRESH_COOKIE = "refreshToken";
 
-// Shared cookie options. In production the frontend and API live on different
-// sites (e.g. Netlify + Render), so cookies must be SameSite=None + Secure.
-// Locally both run on localhost, so Lax works over http.
-const baseCookieOptions = {
+// Production serves the client and API from different sites, which requires SameSite=None.
+const cookieOptions = {
   httpOnly: true,
-  secure: isProd,
-  sameSite: isProd ? "none" : "lax",
+  secure: env.isProduction,
+  sameSite: env.isProduction ? "none" : "lax",
+};
+const refreshCookieOptions = { ...cookieOptions, path: "/api/user" };
+
+const sign = (user, { secret, ttlMs }) =>
+  jwt.sign({ userId: user._id.toString(), tokenVersion: user.tokenVersion }, secret, {
+    algorithm: "HS256",
+    expiresIn: Math.floor(ttlMs / 1000),
+  });
+
+const verify = (token, { secret }) => {
+  if (!token) return null;
+  try {
+    return jwt.verify(token, secret, { algorithms: ["HS256"] });
+  } catch {
+    return null;
+  }
 };
 
-const buildPayload = (user) => ({
-  userId: user._id.toString(),
-  tokenVersion: user.tokenVersion,
-});
+export const verifyAccessToken = (token) => verify(token, env.accessToken);
+export const verifyRefreshToken = (token) => verify(token, env.refreshToken);
 
-export const generateAccessToken = (user) =>
-  jwt.sign(buildPayload(user), process.env.ACCESS_TOKEN_SECRET, {
-    algorithm: "HS256",
-    expiresIn: Math.floor(ACCESS_TTL_MS / 1000),
-  });
-
-export const generateRefreshToken = (user) =>
-  jwt.sign(buildPayload(user), process.env.REFRESH_TOKEN_SECRET, {
-    algorithm: "HS256",
-    expiresIn: Math.floor(REFRESH_TTL_MS / 1000),
-  });
-
-export const verifyAccessToken = (token) =>
-  jwt.verify(token, process.env.ACCESS_TOKEN_SECRET, { algorithms: ["HS256"] });
-
-export const verifyRefreshToken = (token) =>
-  jwt.verify(token, process.env.REFRESH_TOKEN_SECRET, { algorithms: ["HS256"] });
-
-// Issue fresh access + refresh cookies for a user (also used to rotate on refresh)
 export const setAuthCookies = (res, user) => {
-  res.cookie(ACCESS_COOKIE, generateAccessToken(user), {
-    ...baseCookieOptions,
-    maxAge: ACCESS_TTL_MS,
+  res.cookie(ACCESS_COOKIE, sign(user, env.accessToken), {
+    ...cookieOptions,
+    maxAge: env.accessToken.ttlMs,
   });
-  res.cookie(REFRESH_COOKIE, generateRefreshToken(user), {
-    ...baseCookieOptions,
-    path: "/api/user",
-    maxAge: REFRESH_TTL_MS,
+  res.cookie(REFRESH_COOKIE, sign(user, env.refreshToken), {
+    ...refreshCookieOptions,
+    maxAge: env.refreshToken.ttlMs,
   });
 };
 
 export const clearAuthCookies = (res) => {
-  res.clearCookie(ACCESS_COOKIE, baseCookieOptions);
-  res.clearCookie(REFRESH_COOKIE, { ...baseCookieOptions, path: "/api/user" });
+  res.clearCookie(ACCESS_COOKIE, cookieOptions);
+  res.clearCookie(REFRESH_COOKIE, refreshCookieOptions);
 };

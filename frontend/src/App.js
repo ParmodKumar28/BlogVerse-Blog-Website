@@ -1,77 +1,58 @@
 import { useEffect } from "react";
-import { RouterProvider, createBrowserRouter } from "react-router-dom";
-import { Provider, useDispatch } from "react-redux";
+import { Provider } from "react-redux";
+import { RouterProvider, createBrowserRouter, useLocation } from "react-router-dom";
 import { ToastContainer } from "react-toastify";
-import { fetchCurrentUserAsync } from "./Redux/reducers/usersReducer";
-import store from "./Redux/store";
-import "react-toastify/dist/ReactToastify.css";
+import Layout from "./components/layout/Layout";
+import ProtectedRoute from "./components/layout/ProtectedRoute";
+import ArticlePage from "./pages/ArticlePage";
+import EditorPage from "./pages/EditorPage";
+import ErrorPage from "./pages/ErrorPage";
+import HomePage from "./pages/HomePage";
+import LoginPage from "./pages/LoginPage";
+import NotFoundPage from "./pages/NotFoundPage";
+import ProfilePage from "./pages/ProfilePage";
+import SignupPage from "./pages/SignupPage";
+import store from "./store";
+import { restoreSession } from "./store/authSlice";
 
-// Route component imports
-import Home from "./components/Home/home";
-import Login from "./components/login/login";
-import Signup from "./components/sign-up/signup";
-import PostForm from "./components/Post Form/postForm";
-import PostDetail from "./components/Post/post";
-import Profile from "./components/profile/profile";
-import Page404 from "./components/Page 404/Page404";
-import Navbar from "./components/navbar/navbar";
-import ProtectedRoute from "./components/Protected Routes/ProtectedRoute";
+// Remount the editor when moving between articles so no draft state carries over.
+const Editor = () => <EditorPage key={useLocation().pathname} />;
 
-// Router configuration
 const router = createBrowserRouter([
   {
     path: "/",
-    element: <Navbar />,
-    errorElement: <Page404 />,
+    element: <Layout />,
     children: [
-      { index: true, element: <Home /> },
-      { path: "/login", element: <Login /> },
-      { path: "/signup", element: <Signup /> },
       {
-        path: "/posts/new",
-        element: (
-          <ProtectedRoute>
-            <PostForm />
-          </ProtectedRoute>
-        ),
-      },
-      {
-        path: "/posts/:id/edit",
-        element: (
-          <ProtectedRoute>
-            <PostForm />
-          </ProtectedRoute>
-        ),
-      },
-      { path: "/posts/:id", element: <PostDetail /> },
-      {
-        path: "/profile",
-        element: (
-          <ProtectedRoute>
-            <Profile />
-          </ProtectedRoute>
-        ),
+        errorElement: <ErrorPage />,
+        children: [
+          { index: true, element: <HomePage /> },
+          { path: "login", element: <LoginPage /> },
+          { path: "signup", element: <SignupPage /> },
+          { path: "posts/:id", element: <ArticlePage /> },
+          {
+            element: <ProtectedRoute />,
+            children: [
+              { path: "posts/new", element: <Editor /> },
+              { path: "posts/:id/edit", element: <Editor /> },
+              { path: "profile", element: <ProfilePage /> },
+            ],
+          },
+          { path: "*", element: <NotFoundPage /> },
+        ],
       },
     ],
   },
 ]);
 
-const AppContent = () => {
-  const dispatch = useDispatch();
-
-  useEffect(() => {
-    // On every app load, silently hit /user/refresh using the httpOnly cookie
-    // to restore the user session into Redux state (no-op if not logged in).
-    dispatch(fetchCurrentUserAsync());
-  }, [dispatch]);
-
-  return <RouterProvider router={router} />;
-};
-
 const App = () => {
+  useEffect(() => {
+    store.dispatch(restoreSession());
+  }, []);
+
   return (
     <Provider store={store}>
-      <AppContent />
+      <RouterProvider router={router} />
       <ToastContainer position="bottom-right" autoClose={3000} />
     </Provider>
   );

@@ -1,31 +1,19 @@
-// Middleware to verify the access-token cookie and attach the user to req
-import ErrorHandler from "../utils/ErrorHandler.js";
-import User from "../features/users/model/user.schema.js";
-import { verifyAccessToken, ACCESS_COOKIE } from "../utils/token.util.js";
+import { findUserById } from "../features/users/model/user.repository.js";
+import AppError from "../utils/AppError.js";
+import asyncHandler from "../utils/asyncHandler.js";
+import { ACCESS_COOKIE, verifyAccessToken } from "../utils/token.util.js";
 
-const verifyToken = async (req, res, next) => {
-  const token = req.cookies?.[ACCESS_COOKIE];
+const verifyToken = asyncHandler(async (req, res, next) => {
+  const payload = verifyAccessToken(req.cookies?.[ACCESS_COOKIE]);
+  if (!payload) throw new AppError(401, "Please sign in to continue");
 
-  if (!token) {
-    return next(
-      new ErrorHandler(401, "Authorization denied. No token provided")
-    );
+  const user = await findUserById(payload.userId);
+  if (!user || user.tokenVersion !== payload.tokenVersion) {
+    throw new AppError(401, "Session expired. Please sign in again");
   }
 
-  try {
-    const decoded = verifyAccessToken(token);
+  req.user = user;
+  next();
+});
 
-    const user = await User.findById(decoded.userId).select("-password");
-    if (!user || user.tokenVersion !== decoded.tokenVersion) {
-      return next(new ErrorHandler(401, "Session expired. Please log in again"));
-    }
-
-    req.user = user;
-    next();
-  } catch (error) {
-    next(new ErrorHandler(401, "Invalid token"));
-  }
-};
-
-// Exporting middleware
 export default verifyToken;
