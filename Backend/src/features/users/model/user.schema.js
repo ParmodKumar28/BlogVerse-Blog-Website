@@ -1,5 +1,3 @@
-// User schema
-// Imports
 import mongoose from "mongoose";
 
 const userSchema = new mongoose.Schema(
@@ -8,6 +6,9 @@ const userSchema = new mongoose.Schema(
       type: String,
       required: true,
       unique: true,
+      trim: true,
+      minlength: [2, "Username must be at least 2 characters"],
+      maxlength: [30, "Username must be 30 characters or fewer"],
     },
     email: {
       type: String,
@@ -15,35 +16,13 @@ const userSchema = new mongoose.Schema(
       unique: true,
       lowercase: true,
       trim: true,
-      match: [
-        /^[^\s@]+@[^\s@]+\.[^\s@]+$/,
-        "Please enter a valid email address",
-      ],
+      match: [/^[^\s@]+@[^\s@]+\.[^\s@]+$/, "Please enter a valid email address"],
     },
-    password: {
-      type: String,
-      required: true,
-      minlength: 8,
-    },
-    blogs: [
-      {
-        type: mongoose.Schema.Types.ObjectId,
-      },
-    ],
-    profileImage: {
-      type: String,
-      default: "",
-    },
-    tokenVersion: {
-      type: Number,
-      default: 0,
-    },
+    password: { type: String, required: true, select: false },
+    profileImage: { type: String, default: "" },
+    tokenVersion: { type: Number, default: 0 },
   },
-  { timestamps: true }
+  { timestamps: true },
 );
 
-// Model
-const User = mongoose.model("User", userSchema);
-
-// Exporting model
-export default User;
+export default mongoose.model("User", userSchema);

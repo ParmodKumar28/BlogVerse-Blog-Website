@@ -1,14 +1,21 @@
-// Rate limiter for credential endpoints (login/register)
 import rateLimit from "express-rate-limit";
 
-export const authLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000, // 15 minutes
-  max: 10, // 10 failed attempts per IP per window
-  standardHeaders: true,
-  legacyHeaders: false,
-  skipSuccessfulRequests: true,
-  message: {
-    success: false,
-    error: "Too many authentication attempts, please try again later.",
-  },
+const createLimiter = (max, message, options) =>
+  rateLimit({
+    windowMs: 15 * 60 * 1000,
+    max,
+    standardHeaders: true,
+    legacyHeaders: false,
+    message: { success: false, error: message },
+    ...options,
+  });
+
+export const apiLimiter = createLimiter(600, "Too many requests, please try again later.", {
+  skip: (req) => req.method === "OPTIONS",
 });
+
+export const authLimiter = createLimiter(
+  10,
+  "Too many authentication attempts, please try again later.",
+  { skipSuccessfulRequests: true },
+);

@@ -1,46 +1,30 @@
-// Multer middleware for handling profile image file uploads
+import fs from "fs";
 import multer from "multer";
 import path from "path";
-import fs from "fs";
 
-// Store uploaded files in the /uploads directory
+import { UPLOADS_DIR } from "../config/uploads.js";
+import AppError from "../utils/AppError.js";
+
+const ALLOWED_EXTENSIONS = [".jpg", ".jpeg", ".png", ".webp", ".gif"];
+const ALLOWED_MIME = /^image\/(jpeg|png|webp|gif)$/;
+
 const storage = multer.diskStorage({
   destination: (req, file, cb) => {
-    const uploadPath = path.join(process.cwd(), "uploads");
-
-    // Create the directory automatically if missing
-    if (!fs.existsSync(uploadPath)) {
-      fs.mkdirSync(uploadPath, { recursive: true });
-    }
-
-    cb(null, uploadPath);
+    fs.mkdir(UPLOADS_DIR, { recursive: true }, (error) => cb(error, UPLOADS_DIR));
   },
   filename: (req, file, cb) => {
-    // Unique filename: userId_timestamp.ext
-    const userId = req.user?._id || "user";
-    const ext = path.extname(file.originalname);
-    cb(null, `${userId}_${Date.now()}${ext}`);
+    cb(null, `${req.user._id}_${Date.now()}${path.extname(file.originalname).toLowerCase()}`);
   },
 });
 
-// Only accept image files (check mimetype and extension)
-const ALLOWED_IMAGE_EXT = [".jpg", ".jpeg", ".png", ".webp", ".gif"];
-
 const fileFilter = (req, file, cb) => {
-  const ext = path.extname(file.originalname).toLowerCase();
-  const isImageMime = /^image\/(jpe?g|png|webp|gif)$/.test(file.mimetype);
-
-  if (isImageMime && ALLOWED_IMAGE_EXT.includes(ext)) {
-    cb(null, true);
-  } else {
-    cb(new Error("Only image files (jpg, jpeg, png, webp, gif) are allowed"), false);
+  const extension = path.extname(file.originalname).toLowerCase();
+  if (ALLOWED_MIME.test(file.mimetype) && ALLOWED_EXTENSIONS.includes(extension)) {
+    return cb(null, true);
   }
+  cb(new AppError(400, "Only JPG, PNG, WEBP or GIF images are allowed"));
 };
 
-const upload = multer({
-  storage,
-  fileFilter,
-  limits: { fileSize: 5 * 1024 * 1024 }, // 5MB max
-});
+const upload = multer({ storage, fileFilter, limits: { fileSize: 5 * 1024 * 1024 } });
 
 export default upload;

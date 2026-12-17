@@ -1,15 +1,11 @@
-// Importing the server from app.js and listening here.
-// Imports
-import connectToDB from "./src/Database/configDB.js";
 import app from "./src/app.js";
+import env from "./src/config/env.js";
+import connectToDB from "./src/config/db.js";
 
-// Listen
-app.listen(process.env.PORT, (error) => {
-  if (error) {
-    console.log("Something went wrong while listening to server: " + error);
-  } else {
-    // Connecting DB
-    connectToDB();
-    console.log("Server is listening on http://localhost:" + process.env.PORT);
-  }
-});
+try {
+  await connectToDB();
+  app.listen(env.port, () => console.log(`API listening on port ${env.port}`));
+} catch (error) {
+  console.error("Failed to start the server:", error.message);
+  process.exit(1);
+}

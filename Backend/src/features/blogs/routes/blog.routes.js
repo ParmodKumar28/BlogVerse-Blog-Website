@@ -1,30 +1,16 @@
-// Blog router is here all blog route's
 import express from "express";
-import {
-  createNewBlog,
-  getAllBlogsHandler,
-  getBlogByIdHandler,
-  updateBlogHandler,
-  deleteBlogHandler,
-} from "../controller/blog.controller.js";
+
 import verifyToken from "../../../middlewares/auth.js";
+import asyncHandler from "../../../utils/asyncHandler.js";
+import { addBlog, editBlog, listBlogs, removeBlog, showBlog } from "../controller/blog.controller.js";
 
 const router = express.Router();
 
-// Create a new blog
-router.post("/", verifyToken, createNewBlog);
+router.route("/").get(asyncHandler(listBlogs)).post(verifyToken, asyncHandler(addBlog));
+router
+  .route("/:id")
+  .get(asyncHandler(showBlog))
+  .put(verifyToken, asyncHandler(editBlog))
+  .delete(verifyToken, asyncHandler(removeBlog));
 
-// Get all blogs
-router.get("/", getAllBlogsHandler);
-
-// Get blog by ID
-router.get("/:id", getBlogByIdHandler);
-
-// Update blog by ID
-router.put("/:id", verifyToken, updateBlogHandler);
-
-// Delete blog by ID
-router.delete("/:id", verifyToken, deleteBlogHandler);
-
-// Exporting router
 export default router;

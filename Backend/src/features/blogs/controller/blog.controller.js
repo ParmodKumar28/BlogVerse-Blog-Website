@@ -1,132 +1,85 @@
-// Blog controller to communicate with routes and repository
-import ErrorHandler from "../../../utils/ErrorHandler.js";
-import { sanitizeRichText, stripHtml } from "../../../utils/sanitize.util.js";
-import {
-  createBlog,
-  deleteBlog,
-  getAllBlogs,
-  getBlogById,
-  updateBlog,
-} from "../model/blog.repository.js";
+import AppError from "../../../utils/AppError.js";
+import { sanitizeRichText, stripHtml, toPlainText } from "../../../utils/sanitize.util.js";
+import { createBlog, getAllBlogs, getBlogById } from "../model/blog.repository.js";
+import { CATEGORIES } from "../model/blog.schema.js";
 
-// Create blog
-export const createNewBlog = async (req, res, next) => {
-  try {
-    const { title, subtitle, content, imageUrl, category, readTime } = req.body;
-    const userId = req.user._id; // Extract user ID from auth token middleware
+const EXCERPT_LENGTH = 180;
+const WORDS_PER_MINUTE = 200;
 
-    if (!title || !content || !userId) {
-      return next(
-        new ErrorHandler(400, "Title and content are required!")
-      );
-    }
+const toSummary = ({ _id, title, subtitle, content, imageUrl, category, user, createdAt }) => {
+  const text = toPlainText(content);
+  const words = text ? text.split(" ").length : 0;
 
-    const newBlog = await createBlog({
-      title: stripHtml(title),
-      subtitle: stripHtml(subtitle || ""),
-      content: sanitizeRichText(content),
-      imageUrl: imageUrl || "",
-      category: category || "General",
-      readTime: readTime || "2 min read",
-      user: userId,
-    });
-
-    res
-      .status(201)
-      .json({ message: "Blog created successfully", blog: newBlog });
-  } catch (error) {
-    return next(new ErrorHandler(500, "Something went wrong while creating the blog"));
-  }
+  return {
+    _id,
+    title,
+    subtitle,
+    imageUrl,
+    category,
+    user,
+    createdAt,
+    excerpt: text.length > EXCERPT_LENGTH ? `${text.slice(0, EXCERPT_LENGTH).trimEnd()}…` : text,
+    readTime: `${Math.max(1, Math.ceil(words / WORDS_PER_MINUTE))} min read`,
+  };
 };
 
-// Get all blogs
-export const getAllBlogsHandler = async (req, res, next) => {
-  try {
-    const blogs = await getAllBlogs();
-    res.json(blogs);
-  } catch (error) {
-    return next(new ErrorHandler(500, "Something went wrong while fetching blogs"));
+const toDetail = (blog) => ({ ...toSummary(blog), content: blog.content });
+
+const isSafeImageUrl = (url) => /^(https?:\/\/|data:image\/svg\+xml[;,])/i.test(url);
+
+const parseBlogInput = ({ title, subtitle, content, imageUrl, category }) => {
+  if (typeof title !== "string" || typeof content !== "string") {
+    throw new AppError(400, "Title and content are required");
   }
+
+  const data = {
+    title: stripHtml(title),
+    subtitle: typeof subtitle === "string" ? stripHtml(subtitle) : "",
+    content: sanitizeRichText(content),
+    imageUrl: typeof imageUrl === "string" && isSafeImageUrl(imageUrl.trim()) ? imageUrl.trim() : "",
+    category: CATEGORIES.includes(category) ? category : "General",
+  };
+
+  if (!data.title || !(toPlainText(data.content) || /<(img|hr)\b/.test(data.content))) {
+    throw new AppError(400, "Title and content are required");
+  }
+  return data;
 };
 
-// Get blog by ID
-export const getBlogByIdHandler = async (req, res, next) => {
-  try {
-    const blogId = req.params.id;
-    const blog = await getBlogById(blogId);
-
-    if (!blog) {
-      return next(new ErrorHandler(404, "Blog not found"));
-    }
-
-    res.json(blog);
-  } catch (error) {
-    return next(new ErrorHandler(500, "Something went wrong while fetching the blog"));
+const findOwnedBlog = async (blogId, userId) => {
+  const blog = await getBlogById(blogId);
+  if (!blog) throw new AppError(404, "Article not found");
+  if (!blog.user?._id.equals(userId)) {
+    throw new AppError(403, "You can only change your own articles");
   }
+  return blog;
 };
 
-// Update blog
-export const updateBlogHandler = async (req, res, next) => {
-  try {
-    const blogId = req.params.id;
-    const userId = req.user._id;
-    const { title, subtitle, content, imageUrl, category, readTime } = req.body;
-
-    if (!title || !content) {
-      return next(new ErrorHandler(400, "Title and content are required!"));
-    }
-
-    // Check if the blog exists
-    const blog = await getBlogById(blogId);
-    if (!blog) {
-      return next(new ErrorHandler(404, "Blog not found"));
-    }
-
-    // Safely extract author ID whether blog.user is populated object or string ID
-    const blogAuthorId = blog.user._id ? blog.user._id.toString() : blog.user.toString();
-    if (blogAuthorId !== userId.toString()) {
-      return next(new ErrorHandler(403, "Unauthorized to update this blog"));
-    }
-
-    // Update blog with validated fields
-    const updatedBlog = await updateBlog(blogId, {
-      title: stripHtml(title),
-      subtitle: stripHtml(subtitle || ""),
-      content: sanitizeRichText(content),
-      imageUrl: imageUrl || "",
-      category: category || "General",
-      readTime: readTime || "2 min read",
-    });
-
-    res.json({ message: "Blog updated successfully", blog: updatedBlog });
-  } catch (error) {
-    return next(new ErrorHandler(500, "Something went wrong while updating the blog"));
-  }
+export const listBlogs = async (req, res) => {
+  const blogs = await getAllBlogs();
+  res.json(blogs.map(toSummary));
 };
 
-// Delete blog
-export const deleteBlogHandler = async (req, res, next) => {
-  try {
-    const blogId = req.params.id;
-    const userId = req.user._id;
+export const showBlog = async (req, res) => {
+  const blog = await getBlogById(req.params.id);
+  if (!blog) throw new AppError(404, "Article not found");
+  res.json(toDetail(blog));
+};
 
-    // Check if the blog exists
-    const blog = await getBlogById(blogId);
-    if (!blog) {
-      return next(new ErrorHandler(404, "Blog not found"));
-    }
+export const addBlog = async (req, res) => {
+  const blog = await createBlog({ ...parseBlogInput(req.body), user: req.user._id });
+  res.status(201).json({ message: "Article published", blog: toDetail(blog) });
+};
 
-    // Safely extract author ID whether blog.user is populated object or string ID
-    const blogAuthorId = blog.user._id ? blog.user._id.toString() : blog.user.toString();
-    if (blogAuthorId !== userId.toString()) {
-      return next(new ErrorHandler(403, "Unauthorized to delete this blog"));
-    }
+export const editBlog = async (req, res) => {
+  const blog = await findOwnedBlog(req.params.id, req.user._id);
+  blog.set(parseBlogInput(req.body));
+  await blog.save();
+  res.json({ message: "Changes saved", blog: toDetail(blog) });
+};
 
-    // Delete the blog
-    await deleteBlog(blogId);
-
-    res.json({ message: "Blog deleted successfully" });
-  } catch (error) {
-    return next(new ErrorHandler(500, error));
-  }
+export const removeBlog = async (req, res) => {
+  const blog = await findOwnedBlog(req.params.id, req.user._id);
+  await blog.deleteOne();
+  res.json({ message: "Article deleted" });
 };
