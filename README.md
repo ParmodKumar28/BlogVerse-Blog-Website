@@ -31,8 +31,8 @@ A MERN blogging platform for writing and reading articles, with a rich text edit
 You need Node.js 20.19 or newer and a MongoDB database (local or Atlas).
 
 ```bash
-git clone https://github.com/ParmodKumar28/Blog-Website.git
-cd Blog-Website
+git clone https://github.com/ParmodKumar28/BlogVerse-Blog-Website.git
+cd BlogVerse-Blog-Website
 npm install --prefix Backend
 npm install --prefix frontend
 ```
