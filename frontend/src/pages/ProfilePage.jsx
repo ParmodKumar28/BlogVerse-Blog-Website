@@ -95,16 +95,21 @@ const ProfilePage = () => {
 
   return (
     <div className="page-narrow py-10">
-      <header className="flex flex-wrap items-center gap-6 border-b border-ink pb-8">
-        <Avatar user={user} className="h-24 w-24 text-4xl" />
-        <div className="min-w-0 flex-1">
-          <h1 className="break-words font-display text-4xl font-extrabold">{user.username}</h1>
+      <header className="flex flex-col gap-5 border-b border-ink pb-8 sm:flex-row sm:items-center sm:gap-6">
+        <Avatar user={user} className="h-20 w-20 text-3xl sm:h-24 sm:w-24 sm:text-4xl" />
+        <div className="min-w-0 sm:flex-1">
+          <h1 className="break-words font-display text-3xl font-extrabold leading-tight sm:text-4xl">{user.username}</h1>
           <p className="break-all text-sm text-muted">{user.email}</p>
-          <p className="text-sm text-muted">
+          <p className="mt-1 text-sm text-muted">
             Writing here since {formatDate(user.createdAt)} · {stories.length} published
           </p>
         </div>
-        <button type="button" onClick={() => fileInputRef.current.click()} disabled={isUploading} className="btn-secondary">
+        <button
+          type="button"
+          onClick={() => fileInputRef.current.click()}
+          disabled={isUploading}
+          className="btn-secondary w-full sm:w-auto"
+        >
           {isUploading ? "Uploading…" : "Change photo"}
         </button>
         <input ref={fileInputRef} type="file" accept="image/jpeg,image/png,image/webp,image/gif" hidden onChange={handleFile} />
