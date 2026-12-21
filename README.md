@@ -104,6 +104,7 @@ frontend/src
 ## Deployment
 
 - Set `NODE_ENV=production` and `FRONTEND_URL` on the API, and serve it over HTTPS.
-- Set `REACT_APP_API_BASE_URL` to the API address when building the frontend.
-- The host must serve `index.html` for every path. `public/_redirects` handles this on Netlify.
+- If the site and API are on different domains, mobile browsers block the sign-in cookie. `frontend/public/_redirects` fixes this on Netlify by sending `/api` and `/uploads` through the site to the API. Set `REACT_APP_API_BASE_URL=/api` on Netlify and update the API address in that file if it changes.
+- Otherwise set `REACT_APP_API_BASE_URL` to the API address when building the frontend.
+- The host must serve `index.html` for every path. The last line of `_redirects` does this on Netlify.
 - Profile photos are saved in `Backend/uploads`. Use object storage if your host has a temporary disk.
